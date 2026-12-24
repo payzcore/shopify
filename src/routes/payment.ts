@@ -218,7 +218,7 @@ export function createPaymentRouter(config: AppConfig): Router {
       }
 
       const orderData = await orderResponse.json() as {
-        order: { total_outstanding: string; total_price: string; financial_status: string }
+        order: { total_outstanding: string; total_price: string; financial_status: string; currency: string }
       }
       verifiedAmount = parseFloat(orderData.order.total_outstanding || orderData.order.total_price)
 
@@ -231,6 +231,18 @@ export function createPaymentRouter(config: AppConfig): Router {
         res.status(400).render('error', {
           title: 'Order Already Paid',
           message: 'This order has already been paid or is no longer payable.',
+          appUrl: config.app.url,
+          texts: loadTexts(),
+        })
+        return
+      }
+
+      // Order totals are used 1:1 as USDT/USDC, so only USD orders are valid
+      if (orderData.order.currency !== 'USD') {
+        console.error(`[Payment] Order ${order_id} is in ${orderData.order.currency}, only USD is supported`)
+        res.status(400).render('error', {
+          title: 'Currency Not Supported',
+          message: 'This payment method only supports orders in USD.',
           appUrl: config.app.url,
           texts: loadTexts(),
         })
@@ -276,7 +288,7 @@ export function createPaymentRouter(config: AppConfig): Router {
           shop_domain: shop,
           shopify_order_id: order_id,
           shopify_order_name: order_name || `#${order_id}`,
-          currency: currency || 'USD',
+          currency: 'USD',
           token: paymentToken,
         },
       }
@@ -299,7 +311,7 @@ export function createPaymentRouter(config: AppConfig): Router {
         shopifyOrderId: parseInt(order_id, 10),
         shopifyOrderName: order_name || `#${order_id}`,
         amount: amount,
-        currency: currency || 'USD',
+        currency: 'USD',
         customerEmail: email || '',
         network: paymentNetwork,
         token: resolvedToken,
